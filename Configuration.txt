@@ -1,0 +1,20 @@
+Required Integrations & Credentials
+
+1. Google Sheets OAuth
+   - Used for reading Companies tab
+   - Writing Raw_Data & AI_Results
+
+2. Google Drive OAuth
+   - Used to copy report template into client folders
+
+3. Google Docs OAuth
+   - Used to populate report template sections
+
+4. Slack OAuth
+   - Used to send report completion notification
+
+5. Firecrawl API Key
+   - Used for website scraping
+
+6. Gemini / LLM API Key
+   - Used inside AI Agent for audit generation

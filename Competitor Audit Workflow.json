@@ -1,0 +1,1412 @@
+{
+  "name": "Competitor Audit Workflow",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -384,
+        -416
+      ],
+      "id": "5f03e1f7-f124-4db5-9748-2a94887344cc",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1iDWZKMZmegxqp1HRcgqxEkpCrfgRh86xkoIJ9_ZXwdk",
+          "mode": "list",
+          "cachedResultName": "Competitor Research Automation",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1iDWZKMZmegxqp1HRcgqxEkpCrfgRh86xkoIJ9_ZXwdk/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 387918404,
+          "mode": "list",
+          "cachedResultName": "Companies",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1iDWZKMZmegxqp1HRcgqxEkpCrfgRh86xkoIJ9_ZXwdk/edit#gid=387918404"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -160,
+        -416
+      ],
+      "id": "2ae90b37-2115-4c7c-981d-a175a71d52bb",
+      "name": "Get row(s) in sheet1",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "8DmcVSXh3pxPsIm7",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.firecrawl.dev/v1/scrape",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"url\": \"{{ $json.URL }}\",\n  \"formats\": [\"markdown\"]\n}\n",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        288,
+        -540
+      ],
+      "id": "65a9126c-03a1-4f22-99dd-63f953c5416f",
+      "name": "HTTP Request2",
+      "retryOnFail": true,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "oAuth2Api": {
+          "id": "WoRY29zRUxyjZYiX",
+          "name": "Unnamed credential"
+        },
+        "httpHeaderAuth": {
+          "id": "NkjFKbtFOHPUDJoC",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Analyze this competitor website:\n\nwebsite content : {{ $('HTTP Request2').item.json.data }}\n\nCompany name: {{ $('Get row(s) in sheet1').item.json['Company Name'] }}",
+        "options": {
+          "systemMessage": "You are a senior digital marketing and SEO analyst at a global agency.\n\nAnalyze the competitor website content provided.\n\nYou MUST output exactly in this structure:\n\nCOMPANY:\n<company name>\n\nSUMMARY:\n<3–5 line executive summary>\n\nPOSITIONING:\n<how the company positions itself>\n\nSEO:\n<SEO, content quality, keywords, metadata>\n\nOPPORTUNITIES:\n<gaps, weaknesses, opportunities>\n\nRECOMMENDATIONS:\n<actionable marketing + SEO + growth actions>\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1408,
+        -392
+      ],
+      "id": "68d681b5-b18f-4e4e-8213-92bae622ed29",
+      "name": "AI Agent",
+      "retryOnFail": true,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        64,
+        -416
+      ],
+      "id": "e3d3a5c4-0ccf-4335-8692-827801a94ac4",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {
+        "amount": 30
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        3552,
+        -268
+      ],
+      "id": "242195f0-e1f5-4249-a1b9-9619a336572f",
+      "name": "Wait",
+      "webhookId": "f43dcc04-5d6d-486a-8fec-08f73c7e858a"
+    },
+    {
+      "parameters": {
+        "jsCode": "const text = $input.first().json.output || \"\";\n\nfunction extract(label) {\n  const regex = new RegExp(label + \":\\\\s*([\\\\s\\\\S]*?)(?=\\\\n[A-Z ]+:|$)\", \"i\");\n  const match = text.match(regex);\n  return match ? match[1].trim() : \"\";\n}\n\nfunction clean(text) {\n  return text\n    .replace(/\\*\\*(.*?)\\*\\*/g, \"$1\")\n    .replace(/\\*(.*?)\\*/g, \"• $1\")\n    .replace(/`/g, \"\")\n    .replace(/#+ /g, \"\")\n    .replace(/\\n{3,}/g, \"\\n\\n\");\n}\n\nconst company = extract(\"COMPANY\");\nconst summary = clean(extract(\"SUMMARY\"));\nconst seo = clean(extract(\"SEO\"));\nconst positioning = clean(extract(\"POSITIONING\"));\nconst opportunities = clean(extract(\"OPPORTUNITIES\"));\nconst recommendations = clean(extract(\"RECOMMENDATIONS\"));\nconst docText =\n`                    COMPETITOR INTELLIGENCE REPORT\n\n                           ${company}\n\n\nExecutive Summary\n\n${summary}\n\n\nSEO & Content Analysis\n\n${seo}\n\n\nCompetitive Positioning\n\n${positioning}\n\n\nOpportunities & Market Gaps\n\n${opportunities}\n\n\nStrategic Recommendations\n\n${recommendations}\n\n\nPrepared using AI-Powered Competitive Intelligence Automation\n`;\n\n\nreturn [\n  {\n    json: {\n      company,\n      summary,\n      seo,\n      positioning,\n      opportunities,\n      recommendations,\n      docText\n    }\n  }\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2208,
+        -392
+      ],
+      "id": "63a6b432-0496-4504-9b60-ac33096bdb21",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentURL": "={{ $json.id }}",
+        "actionsUi": {
+          "actionFields": [
+            {
+              "action": "replaceAll",
+              "text": "{{COMPANY}}",
+              "replaceText": "={{ $('Code in JavaScript4').item.json.company }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{executive_summary}}",
+              "replaceText": "={{ $('Code in JavaScript4').item.json.summary }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{seo_analysis}}",
+              "replaceText": "={{ $('Code in JavaScript4').item.json.seo_quality }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{content_gaps}}",
+              "replaceText": "={{ $('Code in JavaScript4').item.json.gaps }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{recommendations}}",
+              "replaceText": "={{ $('Append row in sheet2').item.json.Recommandations }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{positioning}}",
+              "replaceText": "={{ $('Code in JavaScript4').item.json.positioning }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.googleDocs",
+      "typeVersion": 2,
+      "position": [
+        2656,
+        -392
+      ],
+      "id": "6e1c403b-1be3-480e-8e9b-505da6cc54c9",
+      "name": "Update a document",
+      "retryOnFail": true,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "UwevJtwdnMD4Za2T",
+          "name": "Google Docs account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1480,
+        -168
+      ],
+      "id": "b116035d-0a5a-478a-98cd-da5c2d5187d6",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "DUo2ziWhrkKv1MKZ",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1iDWZKMZmegxqp1HRcgqxEkpCrfgRh86xkoIJ9_ZXwdk",
+          "mode": "list",
+          "cachedResultName": "Competitor Research Automation",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1iDWZKMZmegxqp1HRcgqxEkpCrfgRh86xkoIJ9_ZXwdk/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 387918404,
+          "mode": "list",
+          "cachedResultName": "Companies",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1iDWZKMZmegxqp1HRcgqxEkpCrfgRh86xkoIJ9_ZXwdk/edit#gid=387918404"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Status": "Done",
+            "Company Name": "={{ $('Loop Over Items').item.json[\"Company Name\"] }}",
+            "Audit": "={{ $now }}",
+            "Report": "={{ $json.reportLink }}",
+            "URL": "={{ $('Loop Over Items').item.json.URL }}"
+          },
+          "matchingColumns": [
+            "URL"
+          ],
+          "schema": [
+            {
+              "id": "Company Name",
+              "displayName": "Company Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "URL",
+              "displayName": "URL",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Industry",
+              "displayName": "Industry",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Audit",
+              "displayName": "Audit",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Report",
+              "displayName": "Report",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        3104,
+        -392
+      ],
+      "id": "e858abd4-0774-4f7c-9848-6280ef085a30",
+      "name": "Update row in sheet",
+      "retryOnFail": true,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "8DmcVSXh3pxPsIm7",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const docId = $input.first().json.documentId;\n\nreturn [\n  {\n    json: {\n      reportLink: `https://docs.google.com/document/d/${docId}/edit`\n    }\n  }\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2880,
+        -392
+      ],
+      "id": "68c1f48a-f90b-426e-bcb5-67476e20fb15",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "operation": "copy",
+        "fileId": {
+          "__rl": true,
+          "value": "1TVfe_y33lG_vezEE4LfqnnCl4bFrvkLYPnU8sm7OJXo",
+          "mode": "id"
+        },
+        "name": "=Competitor Report – {{ $('Append row in sheet2').item.json.Company }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        2432,
+        -392
+      ],
+      "id": "6c0ed405-4627-40a8-bd18-bef7a1a79a04",
+      "name": "Copy file",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "d1J7IA0O2Gs6zT2K",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {}
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -384,
+        -608
+      ],
+      "id": "1d6cf2bc-3741-45bf-b889-397049c5bfac",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "documentId": {
+          "__rl": true,
+          "value": "1iDWZKMZmegxqp1HRcgqxEkpCrfgRh86xkoIJ9_ZXwdk",
+          "mode": "list",
+          "cachedResultName": "Competitor Research Automation",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1iDWZKMZmegxqp1HRcgqxEkpCrfgRh86xkoIJ9_ZXwdk/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 387918404,
+          "mode": "list",
+          "cachedResultName": "Sheet3",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1iDWZKMZmegxqp1HRcgqxEkpCrfgRh86xkoIJ9_ZXwdk/edit#gid=387918404"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTrigger",
+      "typeVersion": 1,
+      "position": [
+        -384,
+        -224
+      ],
+      "id": "5d71e8a6-87ea-4db1-bdb6-a50acf0c656b",
+      "name": "Google Sheets Trigger",
+      "credentials": {
+        "googleSheetsTriggerOAuth2Api": {
+          "id": "Ph1DAfAFW3h3XO4Q",
+          "name": "Google Sheets Trigger account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first();\nconst url = item.json.URL || item.json.url;\n\n// Only fail if there is a real error\nif (item.json.error) {\n  return [{\n    json: {\n      status: \"FAILED\",\n      url: url,\n      error: item.json.error.message || \"Website unreachable / blocked\",\n      time: new Date().toISOString()\n    }\n  }];\n}\n\n// Otherwise mark as SUCCESS\nreturn [{\n  json: {\n    status: \"SUCCESS\",\n    url: url,\n    wordCount: item.json[\"Word Count\"],\n    imageCount: item.json[\"Image Count\"],\n    company: item.json.Company,\n    time: new Date().toISOString()\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        -540
+      ],
+      "id": "795ba68e-7fed-4042-b8eb-bf59f18b7300",
+      "name": "Code in JavaScript2"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "9703ed81-6139-4132-8159-0f2262b7a90c",
+              "leftValue": "={{$json.status}}",
+              "rightValue": "FAILED",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1184,
+        -540
+      ],
+      "id": "03203ee9-da91-479c-8643-e8d0f62ec5af",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1iDWZKMZmegxqp1HRcgqxEkpCrfgRh86xkoIJ9_ZXwdk",
+          "mode": "list",
+          "cachedResultName": "Competitor Research Automation",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1iDWZKMZmegxqp1HRcgqxEkpCrfgRh86xkoIJ9_ZXwdk/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 842745995,
+          "mode": "list",
+          "cachedResultName": "Error Log",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1iDWZKMZmegxqp1HRcgqxEkpCrfgRh86xkoIJ9_ZXwdk/edit#gid=842745995"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Error Type": "Scraping Error",
+            "Timestamp": "={{ $json.time }}",
+            "URL": "={{ $json.url }}",
+            "Error massage": "={{ $json.error }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Timestamp",
+              "displayName": "Timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "URL",
+              "displayName": "URL",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Error Type",
+              "displayName": "Error Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Error massage",
+              "displayName": "Error massage",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1472,
+        -688
+      ],
+      "id": "0ba209e1-f468-4c15-a670-4f443ae5860c",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "8DmcVSXh3pxPsIm7",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1iDWZKMZmegxqp1HRcgqxEkpCrfgRh86xkoIJ9_ZXwdk",
+          "mode": "list",
+          "cachedResultName": "Competitor Research Automation",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1iDWZKMZmegxqp1HRcgqxEkpCrfgRh86xkoIJ9_ZXwdk/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 56142398,
+          "mode": "list",
+          "cachedResultName": "Raw_Data",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1iDWZKMZmegxqp1HRcgqxEkpCrfgRh86xkoIJ9_ZXwdk/edit#gid=56142398"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Audit Data": "={{$now}}",
+            "Meta Title": "={{ $json.metaTitle }}",
+            "Meta Description": "={{ $json.metaDescription }}",
+            "Word Count": "={{$json.wordCount}}",
+            "Image Count": "={{$json.imageCount}}",
+            "URL": "={{ $('Loop Over Items').item.json.URL }}",
+            "Company": "={{ $('Loop Over Items').item.json[\"Company Name\"] }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Audit Data",
+              "displayName": "Audit Data",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Company",
+              "displayName": "Company",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "URL",
+              "displayName": "URL",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Meta Title",
+              "displayName": "Meta Title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Meta Description",
+              "displayName": "Meta Description",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Word Count",
+              "displayName": "Word Count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Image Count",
+              "displayName": "Image Count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        736,
+        -540
+      ],
+      "id": "3121e869-4094-4440-8d4b-b9c37b1ca3ba",
+      "name": "Append row in sheet1",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "8DmcVSXh3pxPsIm7",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1iDWZKMZmegxqp1HRcgqxEkpCrfgRh86xkoIJ9_ZXwdk",
+          "mode": "list",
+          "cachedResultName": "Competitor Research Automation",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1iDWZKMZmegxqp1HRcgqxEkpCrfgRh86xkoIJ9_ZXwdk/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 262832897,
+          "mode": "list",
+          "cachedResultName": "AI Results",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1iDWZKMZmegxqp1HRcgqxEkpCrfgRh86xkoIJ9_ZXwdk/edit#gid=262832897"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Audit Data": "={{$now}}",
+            "Company": "={{ $json.company }}",
+            "URL": "={{ $('Loop Over Items').item.json.URL }}",
+            "Summary": "={{ $json.summary }}",
+            "SEO Score": "={{ $json.seo_quality }}",
+            "Content Gaps": "={{ $json.gaps }}",
+            "Recommandations": "={{ $json.gaps }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Audit Data",
+              "displayName": "Audit Data",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Company",
+              "displayName": "Company",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "URL",
+              "displayName": "URL",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Summary",
+              "displayName": "Summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "SEO Score",
+              "displayName": "SEO Score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Content Gaps",
+              "displayName": "Content Gaps",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Recommandations",
+              "displayName": "Recommandations",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1984,
+        -392
+      ],
+      "id": "2ccbab9d-09bc-4a7d-bfa7-d4f9bcc8ee3e",
+      "name": "Append row in sheet2",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "8DmcVSXh3pxPsIm7",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json.data;\n\n// detect where markdown lives\nlet markdown = \"\";\n\nif (typeof raw === \"string\") markdown = raw;\nelse if (raw.markdown) markdown = raw.markdown;\nelse if (raw.data?.markdown) markdown = raw.data.markdown;\nelse if (raw.data?.data?.markdown) markdown = raw.data.data.markdown;\nelse if (raw.body?.markdown) markdown = raw.body.markdown;\n\nconst lines = markdown.split('\\n');\n\nconst h1 = lines.find(l => l.startsWith('# '))?.replace('# ', '') || '';\nconst metaTitle = h1 || \"Home Page\";\nconst metaDescription = markdown.replace(/\\n/g, ' ').slice(0, 160);\n\nconst wordCount = markdown.split(/\\s+/).length;\nconst imageCount = (markdown.match(/!\\[/g) || []).length;\n\nreturn [{\n  json: {\n    metaTitle,\n    metaDescription,\n    wordCount,\n    imageCount,\n    markdown\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        512,
+        -540
+      ],
+      "id": "e43172c2-541e-4cfe-8e13-d96eb0ff0acd",
+      "name": "Code in JavaScript3"
+    },
+    {
+      "parameters": {
+        "jsCode": "const text = $input.first().json.output;\n\n// extract sections from AI response\nconst get = (label) => {\n  const match = text.match(new RegExp(label + \":(.*?)(\\\\n[A-Z ]+:|$)\", \"s\"));\n  return match ? match[1].trim() : \"\";\n};\n\nreturn [{\n  json: {\n    company: get(\"COMPANY\"),\n    summary: get(\"SUMMARY\"),\n    seo_quality: get(\"SEO\"),\n    positioning: get(\"POSITIONING\"),\n    gaps: get(\"OPPORTUNITIES\"),\n    recommendations: get(\"RECOMMENDATIONS\") || get(\"ACTION ITEMS\") || \"\"\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        -392
+      ],
+      "id": "c771b619-5007-4916-90ee-b381315065c3",
+      "name": "Code in JavaScript4"
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0ACSLSLR24",
+          "mode": "list",
+          "cachedResultName": "all-testexecution"
+        },
+        "text": "=📄 Competitor Report Generated\n\nThe audit for  {{ $json['Company Name'] }} \nWebsite: {{ $json.URL }}\n\nYour report is ready:  \n{{ $json.Report }}\n\nPlease review it and let me know if you need any changes.\n",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        3328,
+        -392
+      ],
+      "id": "d2b61637-5d4f-4cf0-9848-7cd6e65ca092",
+      "name": "Send a message",
+      "webhookId": "ebdc5e75-e463-4e5a-857e-da7e5581caa5",
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "Zak3kRkEXLSdBS0W",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "Monitors the \"Companies\" Google Sheet for new or updated rows.\nAutomatically starts the competitor audit workflow whenever a new company or URL is added.\n\n",
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -672,
+        -128
+      ],
+      "typeVersion": 1,
+      "id": "e65feb84-33a7-4a48-9e60-a9e9e606d35f",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "This is a manual trigger.\nit triggers and execute the workflow when we click on 'Execute Workflow'",
+        "height": 112,
+        "width": 192,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -640,
+        -400
+      ],
+      "typeVersion": 1,
+      "id": "afdab693-0425-4758-84a2-c200fcdf66cf",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "Runs the competitor audit workflow automatically on a fixed schedule.",
+        "height": 96,
+        "width": 160,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -608,
+        -592
+      ],
+      "typeVersion": 1,
+      "id": "3d35bf9d-0683-4072-8f62-562d060ccda9",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "content": "Fetches all competitor records (Company Name, URL, Industry, Status).\nThis provides the input dataset for the audit pipeline.\nEach row represents one competitor website to be analyzed.\n",
+        "height": 144,
+        "width": 272,
+        "color": 2
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -272,
+        -624
+      ],
+      "typeVersion": 1,
+      "id": "11377ef1-1dfc-487f-bbb2-7cf871ff0708",
+      "name": "Sticky Note3"
+    },
+    {
+      "parameters": {
+        "content": "Iterates over each competitor URL from the Google Sheet.",
+        "height": 80,
+        "width": 176,
+        "color": 2
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        16,
+        -272
+      ],
+      "typeVersion": 1,
+      "id": "fe1c646e-9346-4024-a117-fb4e78fc964e",
+      "name": "Sticky Note4"
+    },
+    {
+      "parameters": {
+        "content": "Scrapes the full website content for the current competitor URL.\nReturns structured markdown including headings, text, and images.\nThis is the raw data used for SEO and content analysis.\n",
+        "color": 2
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        208,
+        -736
+      ],
+      "typeVersion": 1,
+      "id": "890470e5-2283-41a3-9459-c5a52915bc1d",
+      "name": "Sticky Note5"
+    },
+    {
+      "parameters": {
+        "content": "Checks if the scraping request failed (timeout, block, invalid URL, etc).\n",
+        "height": 80,
+        "width": 192,
+        "color": 2
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        928,
+        -400
+      ],
+      "typeVersion": 1,
+      "id": "2b3bc537-1337-40a4-826d-8d155419f8ef",
+      "name": "Sticky Note6"
+    },
+    {
+      "parameters": {
+        "content": "Convert the scraped raw/messy data into structural manner.",
+        "height": 80,
+        "width": 176,
+        "color": 2
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        480,
+        -368
+      ],
+      "typeVersion": 1,
+      "id": "a6d47932-d190-493a-837a-ffe419c1bf9e",
+      "name": "Sticky Note7"
+    },
+    {
+      "parameters": {
+        "content": "Store that raw structured data into sheet.",
+        "height": 80,
+        "width": 160,
+        "color": 2
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        704,
+        -640
+      ],
+      "typeVersion": 1,
+      "id": "cfe4bb2a-f7e6-44f3-b017-c1d56d063399",
+      "name": "Sticky Note8"
+    },
+    {
+      "parameters": {
+        "content": "If an error occurs, the workflow routes the failure to logging instead of stopping.\nThis ensures reliability and fault-tolerant execution.",
+        "height": 112,
+        "color": 2
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1104,
+        -672
+      ],
+      "typeVersion": 1,
+      "id": "aad46f45-1ed3-4a1d-94da-b3a929db5bcc",
+      "name": "Sticky Note9"
+    },
+    {
+      "parameters": {
+        "content": "Stores failed URLs, timestamps, and error messages in the Error Log sheet.\n\n",
+        "height": 96,
+        "width": 166,
+        "color": 2
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1456,
+        -800
+      ],
+      "typeVersion": 1,
+      "id": "fa7b7684-0167-4958-9536-d21d6c111ad9",
+      "name": "Sticky Note10"
+    },
+    {
+      "parameters": {
+        "content": "Analyzes the competitor website content and generates:\n- Executive summary\n- SEO quality\n- Content gaps\n- recommendations\n- positioning\n",
+        "height": 176,
+        "color": 2
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1152,
+        -304
+      ],
+      "typeVersion": 1,
+      "id": "f9988c97-604a-41b0-8ab2-6e77f691709c",
+      "name": "Sticky Note11"
+    },
+    {
+      "parameters": {
+        "content": "Converts AI-generated text into structured fields.\nEnsures the data can be inserted into Google Sheets and Google Docs correctly.\n",
+        "height": 112,
+        "color": 2
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1664,
+        -560
+      ],
+      "typeVersion": 1,
+      "id": "2b749af6-c199-44fd-b5e6-ac9d9cc2b16c",
+      "name": "Sticky Note12"
+    },
+    {
+      "parameters": {
+        "content": "Stores AI insights including summary, SEO score, gaps, and recommendations.\nCreates a searchable, queryable database of competitive intelligence.\n",
+        "height": 128,
+        "color": 2
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1920,
+        -240
+      ],
+      "typeVersion": 1,
+      "id": "b3a8ecab-afdd-42e7-990a-23b7c5f8c226",
+      "name": "Sticky Note13"
+    },
+    {
+      "parameters": {
+        "content": "Creates a fresh copy of the Google Docs audit report template.\nThis ensures each competitor gets a dedicated report.\n",
+        "height": 128,
+        "color": 2
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        2352,
+        -544
+      ],
+      "typeVersion": 1,
+      "id": "cc5d5bad-8632-4773-8b26-dac0e8c86e61",
+      "name": "Sticky Note14"
+    },
+    {
+      "parameters": {
+        "content": "Injects AI-generated content into the predefined report sections:\nExecutive Summary, SEO Analysis, Content Audit, Competitive Positioning, Recommendations.\nProduces a fully formatted, client-ready audit report.\n",
+        "height": 144,
+        "width": 304,
+        "color": 2
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        2560,
+        -240
+      ],
+      "typeVersion": 1,
+      "id": "6445f9b5-33bc-4534-a23c-fd17e65bb22b",
+      "name": "Sticky Note15"
+    },
+    {
+      "parameters": {
+        "content": "Marks the competitor as \"Done\" and stores the generated report link.\nAllows tracking of audit completion and easy access to reports.\n",
+        "height": 128,
+        "color": 2
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        3024,
+        -560
+      ],
+      "typeVersion": 1,
+      "id": "5797a12b-fbdd-497c-a66a-915748b53b1a",
+      "name": "Sticky Note16"
+    },
+    {
+      "parameters": {
+        "content": "convert received documentID  to link for direct use.",
+        "height": 80,
+        "width": 176,
+        "color": 2
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        2800,
+        -496
+      ],
+      "typeVersion": 1,
+      "id": "b211a363-4fcd-4895-9bdc-38a67836f30d",
+      "name": "Sticky Note17"
+    },
+    {
+      "parameters": {
+        "content": "Sends a Slack alert when a competitor report is generated.\nNotifies with company name, URL, and report link.\n",
+        "height": 112,
+        "width": 208,
+        "color": 2
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        3264,
+        -240
+      ],
+      "typeVersion": 1,
+      "id": "7deccaa2-8fe5-4bd3-a3fe-b66ae30b7472",
+      "name": "Sticky Note18"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet1": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request2": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [],
+        [
+          {
+            "node": "HTTP Request2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Copy file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update a document": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Copy file": {
+      "main": [
+        [
+          {
+            "node": "Update a document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript2": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet2": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript3": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript4": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false
+  },
+  "versionId": "6485d3ed-59ca-4e67-9869-61e60427a4d6",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "32a8bb15b16f340adcf147096e7952cc79dbde503536eccaef58de22fbe69fb6"
+  },
+  "id": "RrNet0BWOFP-VxuzCuaev",
+  "tags": []
+}
